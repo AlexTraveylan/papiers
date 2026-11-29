@@ -72,6 +72,35 @@ def clean(type_: str, expires: str, note: str) -> dict:
     return {"type": type_, "expires": expires or None, "note": note}
 
 
+def write_files(base: Path, type_: str, files: list[UploadFile], tag: str) -> list[str]:
+    exts = [Path(f.filename or "").suffix.lower() for f in files]
+    if not files or any(ext not in ALLOWED_EXT for ext in exts):
+        raise HTTPException(422, "Formats acceptés : PDF, JPG, PNG, WEBP, HEIC")
+    names = []
+    try:
+        for n, (upload, ext) in enumerate(zip(files, exts), start=1):
+            name = f"{slug(type_)}-{tag}{f'-{n}' if len(files) > 1 else ''}{ext}"
+            with open(base / name, "wb") as out:
+                shutil.copyfileobj(upload.file, out)
+            names.append(name)
+    except Exception:
+        for name in names:
+            (base / name).unlink(missing_ok=True)
+        raise
+    return names
+
+
+def to_trash(member: str, names: list[str]) -> Path:
+    # Moved to a trash folder rather than deleted: recoverable by hand if removed by mistake.
+    trash = TRASH / member
+    trash.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        src = folder(member) / name
+        if src.exists():
+            shutil.move(src, trash / name)
+    return trash
+
+
 def find(docs: list[dict], doc_id: str) -> dict:
     for doc in docs:
         if doc["id"] == doc_id:
@@ -96,22 +125,8 @@ def add_document(
     note: str = Form(""),
 ):
     meta = clean(type, expires, note)
-    exts = [Path(f.filename or "").suffix.lower() for f in files]
-    if not files or any(ext not in ALLOWED_EXT for ext in exts):
-        raise HTTPException(422, "Formats acceptés : PDF, JPG, PNG, WEBP, HEIC")
     doc_id = secrets.token_hex(3)
-    base = folder(member)
-    names = []
-    try:
-        for n, (upload, ext) in enumerate(zip(files, exts), start=1):
-            name = f"{slug(meta['type'])}-{doc_id}{f'-{n}' if len(files) > 1 else ''}{ext}"
-            with open(base / name, "wb") as out:
-                shutil.copyfileobj(upload.file, out)
-            names.append(name)
-    except Exception:
-        for name in names:
-            (base / name).unlink(missing_ok=True)
-        raise
+    names = write_files(folder(member), meta["type"], files, doc_id)
     doc = {"id": doc_id, **meta, "files": names, "added": datetime.now().isoformat(timespec="seconds")}
     with lock:
         save(member, [*load(member), doc])
@@ -119,13 +134,25 @@ def add_document(
 
 
 @app.patch("/api/members/{member}/documents/{doc_id}")
-def edit_document(member: str, doc_id: str, type: str = Form(...), expires: str = Form(""), note: str = Form("")):
+def edit_document(
+    member: str,
+    doc_id: str,
+    type: str = Form(...),
+    expires: str = Form(""),
+    note: str = Form(""),
+    files: list[UploadFile] | None = File(None),  # given = replaces all current files
+):
     meta = clean(type, expires, note)
     with lock:
         docs = load(member)
         doc = find(docs, doc_id)
+        old = doc["files"]
+        if files:  # fresh tag: new names, so browsers don't show the cached old image
+            doc["files"] = write_files(folder(member), meta["type"], files, secrets.token_hex(3))
         doc.update(meta)
         save(member, docs)
+        if files:
+            to_trash(member, old)
     return {**doc, "member": member, "status": status(doc["expires"])}
 
 
@@ -134,13 +161,7 @@ def delete_document(member: str, doc_id: str):
     with lock:
         docs = load(member)
         doc = find(docs, doc_id)
-        # Moved to a trash folder rather than deleted: recoverable by hand if removed by mistake.
-        trash = TRASH / member
-        trash.mkdir(parents=True, exist_ok=True)
-        for name in doc["files"]:
-            src = folder(member) / name
-            if src.exists():
-                shutil.move(src, trash / name)
+        trash = to_trash(member, doc["files"])
         (trash / f"{doc_id}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), "utf-8")
         save(member, [d for d in docs if d["id"] != doc_id])
 

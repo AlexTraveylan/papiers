@@ -29,6 +29,11 @@ assert c.post("/api/members/Alice/documents", data={"type": "x"}, files=[("files
 assert c.post("/api/members/Alice/documents", data={"type": "x", "expires": "31/12"}, files=[("files", ("a.pdf", b"x"))]).status_code == 422
 assert c.patch(f"/api/members/Alice/documents/{doc['id']}", data={"type": "Mutuelle", "expires": ""}).json()["status"] == "none"
 assert [d["type"] for d in c.get("/api/documents").json()["documents"]] == ["Mutuelle"]
+r = c.patch(f"/api/members/Alice/documents/{doc['id']}", data={"type": "Mutuelle"}, files=[("files", ("neuve.png", b"img3"))])
+new = r.json()["files"]
+assert len(new) == 1 and new[0].endswith(".png") and c.get(f"/files/Alice/{new[0]}").content == b"img3"
+assert c.get(f"/files/Alice/{doc['files'][0]}").status_code == 404 and (app.TRASH / "Alice" / doc["files"][0]).exists()
+doc["files"] = new
 assert c.delete(f"/api/members/Alice/documents/{doc['id']}").status_code == 204
 assert c.get("/api/documents").json()["documents"] == []
 assert (app.TRASH / "Alice" / doc["files"][0]).exists()

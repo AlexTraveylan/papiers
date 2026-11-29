@@ -116,6 +116,13 @@ label.f small { font-weight: 400; color: var(--muted); }
 .meta dd { margin: 0; white-space: pre-wrap; }
 .dragmask { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 4px dashed var(--accent); display: none; place-items: center; font-size: 22px; font-weight: 700; color: var(--accent); z-index: 20; pointer-events: none; }
 body.dragging .dragmask { display: grid; }
+.chosen em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 13px; }
+.keep { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 14px; }
+.swipe { position: relative; overflow: hidden; border-radius: 14px; }
+.swipe .row { position: relative; z-index: 1; transition: transform .2s; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.swipe.open .row { transform: translateX(-96px); }
+.swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 96px; border: 0; background: var(--red); color: #fff; font-weight: 600; }
+.swipe:not(.open):not(.moving) .swipe-del { visibility: hidden; }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -128,8 +135,8 @@ body.dragging .dragmask { display: grid; }
     <div class="sheet-head"><h3 id="addTitle">Ajouter un document</h3><button type="button" class="x" data-close aria-label="Fermer">×</button></div>
     <label class="drop" id="drop">
       <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-      <strong>Glissez le fichier ici</strong>
-      <span>ou touchez pour choisir / prendre une photo · PDF ou image · recto + verso possibles</span>
+      <strong id="dropTitle"></strong>
+      <span id="dropHint"></span>
       <input type="file" id="fileInput" accept="application/pdf,image/*" multiple class="hidden">
     </label>
     <div class="chosen" id="chosen"></div>
@@ -188,10 +195,10 @@ function thumb(d) {
   return `<span class="thumb">${img ? `<img src="${fileUrl(d, img)}" alt="" loading="lazy">` : esc((d.files[0].split(".").pop() || "").toUpperCase())}</span>`;
 }
 function row(d, showMember) {
-  return `<button class="row" data-doc="${esc(d.member)}/${d.id}">
+  return `<div class="swipe"><button class="row" data-doc="${esc(d.member)}/${d.id}">
     ${showMember ? avatar(d.member) : thumb(d)}
     <span class="main"><div class="title">${esc(d.type)}${showMember ? ` · ${esc(d.member)}` : ""}</div><div class="sub">${when(d)}${d.note ? " · " + esc(d.note) : ""}</div></span>
-    ${pill(d.status)}</button>`;
+    ${pill(d.status)}</button><button class="swipe-del" data-del="${esc(d.member)}/${d.id}">Supprimer</button></div>`;
 }
 
 async function load() {
@@ -248,23 +255,29 @@ function renderMember(m) {
 
 // ---------- Ajout ----------
 const addDlg = $("#add"), form = $("#addForm");
-let addMember = null;
+let addMember = null, editing = null;
 $("#types").innerHTML = TYPES.map(t => `<option value="${esc(t)}">`).join("");
 $("#typeChips").innerHTML = TYPES.slice(0, 8).map(t => `<button type="button" class="chip" aria-pressed="false">${esc(t)}</button>`).join("");
 $("#typeChips").onclick = e => { if (e.target.matches(".chip")) { $("#typeInput").value = e.target.textContent; syncChips(); } };
 $("#typeInput").oninput = syncChips;
 function syncChips() { for (const c of $("#typeChips").children) c.setAttribute("aria-pressed", c.textContent === $("#typeInput").value); }
 
-function openAdd(m, files = []) {
-  addMember = m;
+// doc given = modification : mêmes champs ; des fichiers ajoutés remplacent les anciens.
+function openAdd(m, files = [], doc = null) {
+  addMember = m; editing = doc;
   form.reset(); pending = []; $("#addError").textContent = "";
-  $("#addTitle").textContent = `Nouveau document · ${m}`;
+  $("#addTitle").textContent = doc ? `Modifier · ${doc.type}` : `Nouveau document · ${m}`;
+  if (doc) { $("#typeInput").value = doc.type; $("#expiresInput").value = doc.expires || ""; form.note.value = doc.note; }
   addFiles(files); syncChips();
   addDlg.showModal();
 }
 function addFiles(list) {
   pending.push(...[...list].filter(f => /^image\/|application\/pdf/.test(f.type) || /\.(pdf|heic)$/i.test(f.name)));
-  $("#chosen").innerHTML = pending.map((f, i) => `<div>${f.type.startsWith("image/") ? `<img src="${URL.createObjectURL(f)}" alt="">` : "📄"}<span>${esc(f.name)}</span><button type="button" class="x" data-rm="${i}" aria-label="Retirer ${esc(f.name)}">×</button></div>`).join("");
+  const n = pending.length;
+  $("#dropTitle").textContent = n ? "＋ Ajouter une page" : editing ? "Remplacer le fichier" : "Glissez le fichier ici";
+  $("#dropHint").textContent = n ? "verso, page suivante… (une photo à la fois)" : "ou touchez pour choisir / prendre une photo · PDF ou image";
+  $("#chosen").innerHTML = (editing && !n ? `<p class="keep">Fichier actuel conservé (${plural(editing.files.length, "page")}). Ajoutez une photo ou un PDF pour le remplacer, par exemple la carte renouvelée.</p>` : "")
+    + pending.map((f, i) => `<div>${f.type.startsWith("image/") ? `<img src="${URL.createObjectURL(f)}" alt="">` : "📄"}<span>${n > 1 ? `<em>Page ${i + 1}</em> · ` : ""}${esc(f.name)}</span><button type="button" class="x" data-rm="${i}" aria-label="Retirer ${esc(f.name)}">×</button></div>`).join("");
 }
 $("#chosen").onclick = e => { const i = e.target.dataset.rm; if (i !== undefined) { pending.splice(+i, 1); addFiles([]); } };
 $("#fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
@@ -275,12 +288,13 @@ drop.ondrop = e => { e.preventDefault(); e.stopPropagation(); drop.classList.rem
 
 form.onsubmit = async e => {
   e.preventDefault();
-  if (!pending.length) return ($("#addError").textContent = "Ajoutez au moins un fichier.");
+  if (!pending.length && !editing) return ($("#addError").textContent = "Ajoutez au moins un fichier.");
   const fd = new FormData(form);
   pending.forEach(f => fd.append("files", f, f.name));
   $("#addSubmit").disabled = true; $("#addSubmit").textContent = "Envoi…";
   try {
-    const r = await fetch(`api/members/${encodeURIComponent(addMember)}/documents`, { method: "POST", body: fd });
+    const url = `api/members/${encodeURIComponent(addMember)}/documents${editing ? "/" + editing.id : ""}`;
+    const r = await fetch(url, { method: editing ? "PATCH" : "POST", body: fd });
     if (!r.ok) throw new Error((await r.json()).detail || "Erreur");
     addDlg.close(); await load();
   } catch (err) { $("#addError").textContent = typeof err.message === "string" ? err.message : "Envoi impossible"; }
@@ -316,30 +330,49 @@ function openView(key) {
     await fetch(`api/members/${encodeURIComponent(d.member)}/documents/${d.id}`, { method: "DELETE" });
     viewDlg.close(); load();
   };
-  $("#edit").onclick = () => editView(d);
+  $("#edit").onclick = () => { viewDlg.close(); openAdd(d.member, [], d); };
   viewDlg.showModal();
 }
-function editView(d) {
-  $("#viewBody").innerHTML = `
-    <form class="sheet" style="padding:0" id="editForm">
-      <div class="sheet-head"><h3>Modifier</h3><button type="button" class="x" data-close aria-label="Fermer">×</button></div>
-      <label class="f">Quel document ?<input name="type" list="types" required maxlength="80" value="${esc(d.type)}"></label>
-      <label class="f">Date d'expiration <small>Laisser vide si le document n'expire pas</small><input type="date" name="expires" value="${d.expires || ""}"></label>
-      <label class="f">Note<textarea name="note" maxlength="500" rows="2">${esc(d.note)}</textarea></label>
-      <p class="error" role="alert"></p>
-      <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div>
-    </form>`;
-  $("#editForm").onsubmit = async e => {
-    e.preventDefault();
-    const r = await fetch(`api/members/${encodeURIComponent(d.member)}/documents/${d.id}`, { method: "PATCH", body: new FormData(e.target) });
-    if (!r.ok) return ($("#editForm .error").textContent = (await r.json()).detail);
-    viewDlg.close(); load();
-  };
-}
+
+// ---------- Glisser vers la gauche pour supprimer ----------
+let sw = null, swipedAt = 0;
+const closeSwipes = keep => document.querySelectorAll(".swipe.open").forEach(el => el !== keep && el.classList.remove("open"));
+addEventListener("pointerdown", e => {
+  const row = e.target.closest(".swipe .row");
+  if (!e.target.closest(".swipe-del")) closeSwipes(row?.parentElement);
+  sw = row && { row, x: e.clientX, y: e.clientY, base: row.parentElement.classList.contains("open") ? -96 : 0, dx: 0, on: false };
+});
+addEventListener("pointermove", e => {
+  if (!sw) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dy) > 10) return (sw = null); // défilement vertical
+    if (Math.abs(dx) < 10) return;
+    sw.on = true; sw.row.parentElement.classList.add("moving"); sw.row.setPointerCapture(e.pointerId);
+  }
+  sw.dx = Math.min(0, Math.max(-140, sw.base + dx));
+  sw.row.style.transition = "none"; sw.row.style.transform = `translateX(${sw.dx}px)`;
+});
+for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => {
+  if (!sw?.on) return (sw = null);
+  const { row, dx } = sw; sw = null; swipedAt = Date.now();
+  row.style.transition = row.style.transform = "";
+  row.parentElement.classList.remove("moving");
+  row.parentElement.classList.toggle("open", dx < -48);
+});
 
 document.addEventListener("click", e => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    const [m, id] = del.dataset.del.split("/");
+    del.textContent = "…";
+    return fetch(`api/members/${encodeURIComponent(m)}/documents/${id}`, { method: "DELETE" }).then(load);
+  }
   const doc = e.target.closest("[data-doc]");
-  if (doc) openView(doc.dataset.doc);
+  if (doc && Date.now() - swipedAt > 400) {
+    const open = doc.parentElement.classList.contains("open");
+    open ? doc.parentElement.classList.remove("open") : openView(doc.dataset.doc);
+  }
   if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
 });
 for (const dlg of [addDlg, viewDlg]) dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
