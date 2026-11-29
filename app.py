@@ -1,0 +1,156 @@
+"""Papiers : les documents administratifs de la famille, rangés dans un dossier par personne."""
+
+import json
+import os
+import re
+import secrets
+import shutil
+import threading
+import unicodedata
+from datetime import date, datetime
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+DATA = Path(os.environ.get("DATA_DIR", "data"))
+MEMBERS = [m.strip() for m in os.environ.get("MEMBERS", "Alice,Bob").split(",") if m.strip()]
+SOON_DAYS = int(os.environ.get("SOON_DAYS", "90"))
+ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif"}
+TRASH = DATA / ".corbeille"
+lock = threading.Lock()  # sync endpoints run in a threadpool: serialize index read-modify-write
+
+app = FastAPI(title="Papiers")
+
+
+def status(expires: str | None, today: date | None = None) -> str:
+    if not expires:
+        return "none"
+    left = (date.fromisoformat(expires) - (today or date.today())).days
+    if left < 0:
+        return "expired"
+    return "soon" if left <= SOON_DAYS else "ok"
+
+
+def slug(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:40] or "document"
+
+
+def folder(member: str) -> Path:
+    if member not in MEMBERS:
+        raise HTTPException(404, "Membre inconnu")
+    path = DATA / member
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def load(member: str) -> list[dict]:
+    index = folder(member) / "documents.json"
+    return json.loads(index.read_text("utf-8")) if index.exists() else []
+
+
+def save(member: str, docs: list[dict]) -> None:
+    index = folder(member) / "documents.json"
+    tmp = index.with_suffix(".tmp")
+    tmp.write_text(json.dumps(docs, ensure_ascii=False, indent=2), "utf-8")
+    os.replace(tmp, index)
+
+
+def clean(type_: str, expires: str, note: str) -> dict:
+    type_, note, expires = type_.strip(), note.strip(), expires.strip()
+    if not type_ or len(type_) > 80:
+        raise HTTPException(422, "Type de document manquant ou trop long")
+    if len(note) > 500:
+        raise HTTPException(422, "Note trop longue")
+    if expires:
+        try:
+            date.fromisoformat(expires)
+        except ValueError:
+            raise HTTPException(422, "Date d'expiration invalide") from None
+    return {"type": type_, "expires": expires or None, "note": note}
+
+
+def find(docs: list[dict], doc_id: str) -> dict:
+    for doc in docs:
+        if doc["id"] == doc_id:
+            return doc
+    raise HTTPException(404, "Document introuvable")
+
+
+@app.get("/api/documents")
+def list_documents():
+    docs = [
+        {**doc, "member": member, "status": status(doc.get("expires"))} for member in MEMBERS for doc in load(member)
+    ]
+    return {"members": MEMBERS, "soon_days": SOON_DAYS, "documents": docs}
+
+
+@app.post("/api/members/{member}/documents", status_code=201)
+def add_document(
+    member: str,
+    files: list[UploadFile] = File(...),
+    type: str = Form(...),
+    expires: str = Form(""),
+    note: str = Form(""),
+):
+    meta = clean(type, expires, note)
+    exts = [Path(f.filename or "").suffix.lower() for f in files]
+    if not files or any(ext not in ALLOWED_EXT for ext in exts):
+        raise HTTPException(422, "Formats acceptés : PDF, JPG, PNG, WEBP, HEIC")
+    doc_id = secrets.token_hex(3)
+    base = folder(member)
+    names = []
+    try:
+        for n, (upload, ext) in enumerate(zip(files, exts), start=1):
+            name = f"{slug(meta['type'])}-{doc_id}{f'-{n}' if len(files) > 1 else ''}{ext}"
+            with open(base / name, "wb") as out:
+                shutil.copyfileobj(upload.file, out)
+            names.append(name)
+    except Exception:
+        for name in names:
+            (base / name).unlink(missing_ok=True)
+        raise
+    doc = {"id": doc_id, **meta, "files": names, "added": datetime.now().isoformat(timespec="seconds")}
+    with lock:
+        save(member, [*load(member), doc])
+    return {**doc, "member": member, "status": status(doc["expires"])}
+
+
+@app.patch("/api/members/{member}/documents/{doc_id}")
+def edit_document(member: str, doc_id: str, type: str = Form(...), expires: str = Form(""), note: str = Form("")):
+    meta = clean(type, expires, note)
+    with lock:
+        docs = load(member)
+        doc = find(docs, doc_id)
+        doc.update(meta)
+        save(member, docs)
+    return {**doc, "member": member, "status": status(doc["expires"])}
+
+
+@app.delete("/api/members/{member}/documents/{doc_id}", status_code=204)
+def delete_document(member: str, doc_id: str):
+    with lock:
+        docs = load(member)
+        doc = find(docs, doc_id)
+        # Moved to a trash folder rather than deleted: recoverable by hand if removed by mistake.
+        trash = TRASH / member
+        trash.mkdir(parents=True, exist_ok=True)
+        for name in doc["files"]:
+            src = folder(member) / name
+            if src.exists():
+                shutil.move(src, trash / name)
+        (trash / f"{doc_id}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), "utf-8")
+        save(member, [d for d in docs if d["id"] != doc_id])
+
+
+@app.get("/files/{member}/{name}")
+def get_file(member: str, name: str):
+    # Only names listed in the index are served, which rules out path traversal.
+    if not any(name in doc["files"] for doc in load(member)):
+        raise HTTPException(404, "Fichier introuvable")
+    return FileResponse(folder(member) / name, content_disposition_type="inline", filename=name)
+
+
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="static")

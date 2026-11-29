@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Papiers</title>
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Papiers">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  --bg: #f6f4ef; --surface: #ffffff; --surface-2: #efece5; --text: #1d1f24; --muted: #6b6f78; --line: #e3dfd6;
+  --accent: #2f5bd3; --accent-text: #fff;
+  --red: #c4352b; --red-bg: #fbe9e7; --amber: #a86400; --amber-bg: #fdf0d9; --green: #23804a; --green-bg: #e3f4e9;
+  --grey-bg: #ecebe8; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.05); --radius: 16px;
+  --m0: #2f5bd3; --m1: #c2417a; --m2: #23804a; --m3: #c27a00; --m4: #7a4bd1; --m5: #0f8a8a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d; --surface: #1f2228; --surface-2: #2a2e36; --text: #eceef2; --muted: #9aa0ab; --line: #30343c;
+    --accent: #6d8ff0; --accent-text: #0e1220;
+    --red: #ff8a80; --red-bg: #3a2120; --amber: #ffc163; --amber-bg: #3a2d16; --green: #6fd69a; --green-bg: #1b3326;
+    --grey-bg: #2a2e36; --shadow: 0 1px 2px rgba(0,0,0,.3);
+    --m0: #7d9cf5; --m1: #f07aab; --m2: #6fd69a; --m3: #ffc163; --m4: #b597f5; --m5: #5fd3d3;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 880px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); }
+header.top { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; }
+header.top h1 { font-size: 28px; margin: 0; letter-spacing: -.02em; }
+header.top p { margin: 0; color: var(--muted); font-size: 14px; }
+.logo { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; font-weight: 600; }
+
+.search { position: relative; }
+.search input { width: 100%; padding: 14px 16px 14px 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+@media (max-width: 440px) { .members { grid-template-columns: 1fr 1fr; } }
+.member { display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); text-decoration: none; color: inherit; transition: transform .12s; }
+.member:active { transform: scale(.98); }
+.member .name { font-weight: 650; font-size: 17px; }
+.member .count { color: var(--muted); font-size: 14px; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 19px; color: #fff; background: var(--mc); flex: none; }
+@media (prefers-color-scheme: dark) { .avatar { color: #111; } }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; }
+
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.expired { color: var(--red); background: var(--red-bg); }
+.pill.soon { color: var(--amber); background: var(--amber-bg); }
+.pill.ok { color: var(--green); background: var(--green-bg); }
+.pill.none { color: var(--muted); background: var(--grey-bg); }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); text-align: left; width: 100%; }
+.row .main { flex: 1; min-width: 0; }
+.row .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .sub { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .avatar { width: 34px; height: 34px; font-size: 15px; }
+.thumb { width: 52px; height: 52px; border-radius: 10px; flex: none; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 11px; font-weight: 700; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.allgood { padding: 16px; border-radius: 14px; background: var(--green-bg); color: var(--green); font-weight: 600; }
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); border: 2px dashed var(--line); border-radius: var(--radius); }
+.empty strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 4px; }
+
+.back { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--accent); padding: 8px 0; font-weight: 600; text-decoration: none; }
+.person { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
+.person .avatar { width: 56px; height: 56px; font-size: 24px; }
+.person h1 { margin: 0; font-size: 26px; }
+.person p { margin: 0; color: var(--muted); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); padding: 11px 18px; border-radius: 12px; font-weight: 600; text-decoration: none; color: inherit; }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.btn.danger { color: var(--red); }
+.fab { position: fixed; right: max(16px, calc(50% - 424px)); bottom: calc(20px + env(safe-area-inset-bottom)); padding: 15px 22px; border-radius: 999px; box-shadow: 0 6px 24px rgba(0,0,0,.2); z-index: 5; }
+
+dialog { border: 0; padding: 0; background: var(--surface); color: var(--text); border-radius: 22px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(10,12,16,.45); }
+@media (max-width: 600px) { dialog { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); } }
+.sheet { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.sheet-head { display: flex; align-items: center; gap: 12px; }
+.sheet-head h3 { margin: 0; font-size: 20px; flex: 1; }
+.x { border: 0; background: var(--surface-2); width: 36px; height: 36px; border-radius: 50%; font-size: 20px; line-height: 1; }
+label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 15px; }
+label.f small { font-weight: 400; color: var(--muted); }
+.f input, .f textarea { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); width: 100%; }
+.f textarea { resize: vertical; min-height: 64px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed var(--line); border-radius: 16px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
+.drop strong { color: var(--text); }
+.drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.chosen { display: flex; flex-direction: column; gap: 6px; }
+.chosen div { display: flex; align-items: center; gap: 10px; background: var(--bg); border-radius: 10px; padding: 6px 8px; font-size: 14px; }
+.chosen span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chosen img { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.error { color: var(--red); font-weight: 600; margin: 0; }
+.preview { display: flex; flex-direction: column; gap: 10px; }
+.preview img { width: 100%; border-radius: 12px; background: var(--surface-2); }
+.preview a.file { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--surface-2); text-decoration: none; color: inherit; font-weight: 600; }
+.meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 15px; }
+.meta dt { color: var(--muted); }
+.meta dd { margin: 0; white-space: pre-wrap; }
+.dragmask { position: fixed; inset: 0; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 4px dashed var(--accent); display: none; place-items: center; font-size: 22px; font-weight: 700; color: var(--accent); z-index: 20; pointer-events: none; }
+body.dragging .dragmask { display: grid; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite"></div>
+<div class="dragmask">Déposez le document ici</div>
+
+<dialog id="add">
+  <form class="sheet" id="addForm">
+    <div class="sheet-head"><h3 id="addTitle">Ajouter un document</h3><button type="button" class="x" data-close aria-label="Fermer">×</button></div>
+    <label class="drop" id="drop">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <strong>Glissez le fichier ici</strong>
+      <span>ou touchez pour choisir / prendre une photo · PDF ou image · recto + verso possibles</span>
+      <input type="file" id="fileInput" accept="application/pdf,image/*" multiple class="hidden">
+    </label>
+    <div class="chosen" id="chosen"></div>
+    <label class="f">Quel document ?
+      <input id="typeInput" name="type" list="types" required maxlength="80" placeholder="ex. Carte d'identité" autocomplete="off">
+    </label>
+    <div class="chips" id="typeChips"></div>
+    <label class="f">Date d'expiration <small>Laisser vide si le document n'expire pas</small>
+      <input type="date" name="expires" id="expiresInput">
+    </label>
+    <label class="f">Note <small>Facultatif · n° d'adhérent, téléphone…</small>
+      <textarea name="note" maxlength="500" rows="2"></textarea>
+    </label>
+    <p class="error" id="addError" role="alert"></p>
+    <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary" id="addSubmit">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="view"><div class="sheet" id="viewBody"></div></dialog>
+
+<datalist id="types"></datalist>
+
+<script>
+const TYPES = ["Carte d'identité", "Passeport", "Carte Vitale", "Carte de mutuelle", "Permis de conduire", "Livret de famille",
+  "Acte de naissance", "Carnet de santé", "Attestation de sécurité sociale", "Certificat de vaccination", "Attestation d'assurance",
+  "Assurance scolaire", "Certificat de scolarité", "Justificatif de domicile", "Avis d'imposition", "Fiche de paie",
+  "Contrat de travail", "Diplôme", "Carte grise", "RIB", "PACS", "Autre"];
+const STATUS = { expired: "Expiré", soon: "Bientôt expiré", ok: "À jour", none: "Sans échéance" };
+const ORDER = { expired: 0, soon: 1, ok: 2, none: 3 };
+let state = { members: [], documents: [], soon_days: 90 };
+let pending = [];
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const color = m => `var(--m${state.members.indexOf(m) % 6})`;
+const avatar = m => `<span class="avatar" style="--mc:${color(m)}" aria-hidden="true">${esc(m[0])}</span>`;
+const fileUrl = (d, f) => `files/${encodeURIComponent(d.member)}/${encodeURIComponent(f)}`;
+const isImg = f => /\.(jpe?g|png|webp|gif)$/i.test(f);
+const fmt = iso => new Date(iso + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const daysLeft = iso => Math.round((new Date(iso + "T00:00") - new Date(new Date().toDateString())) / 864e5);
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+function when(d) {
+  if (!d.expires) return "Pas d'expiration";
+  const n = daysLeft(d.expires);
+  if (n < 0) return `Expiré depuis ${-n > 60 ? Math.round(-n / 30) + " mois" : plural(-n, "jour")} · ${fmt(d.expires)}`;
+  if (n === 0) return "Expire aujourd'hui";
+  return `Expire ${n > 60 ? "dans " + Math.round(n / 30) + " mois" : "dans " + plural(n, "jour")} · ${fmt(d.expires)}`;
+}
+const pill = s => `<span class="pill ${s}">${STATUS[s]}</span>`;
+const sortDocs = docs => [...docs].sort((a, b) => ORDER[a.status] - ORDER[b.status] || (a.expires || "").localeCompare(b.expires || "") || a.type.localeCompare(b.type));
+
+function thumb(d) {
+  const img = d.files.find(isImg);
+  return `<span class="thumb">${img ? `<img src="${fileUrl(d, img)}" alt="" loading="lazy">` : esc((d.files[0].split(".").pop() || "").toUpperCase())}</span>`;
+}
+function row(d, showMember) {
+  return `<button class="row" data-doc="${esc(d.member)}/${d.id}">
+    ${showMember ? avatar(d.member) : thumb(d)}
+    <span class="main"><div class="title">${esc(d.type)}${showMember ? ` · ${esc(d.member)}` : ""}</div><div class="sub">${when(d)}${d.note ? " · " + esc(d.note) : ""}</div></span>
+    ${pill(d.status)}</button>`;
+}
+
+async function load() {
+  const r = await fetch("api/documents");
+  state = await r.json();
+  render();
+}
+
+function render() {
+  const m = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  state.members.includes(m) ? renderMember(m) : renderHome();
+}
+
+function renderHome() {
+  const watch = sortDocs(state.documents.filter(d => d.status === "expired" || d.status === "soon"));
+  $("#app").innerHTML = `
+    <header class="top"><img class="logo" src="icon.svg" alt=""><div><h1>Papiers</h1><p>Les documents de la famille</p></div></header>
+    <div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="Chercher : mutuelle, passeport, prénom…" aria-label="Chercher un document"></div>
+    <div id="results"></div>
+    <div id="home">
+      <h2>Famille</h2>
+      <div class="members">${state.members.map(m => {
+        const docs = state.documents.filter(d => d.member === m);
+        const n = s => docs.filter(d => d.status === s).length;
+        return `<a class="member" href="#/${encodeURIComponent(m)}">${avatar(m)}<div><div class="name">${esc(m)}</div><div class="count">${plural(docs.length, "document")}</div></div>
+          <div class="pills">${n("expired") ? `<span class="pill expired">${n("expired")} expiré${n("expired") > 1 ? "s" : ""}</span>` : ""}${n("soon") ? `<span class="pill soon">${n("soon")} bientôt</span>` : ""}${docs.length && !n("expired") && !n("soon") ? `<span class="pill ok">À jour</span>` : ""}</div></a>`;
+      }).join("")}</div>
+      <h2>À surveiller</h2>
+      ${watch.length ? `<div class="list">${watch.map(d => row(d, true)).join("")}</div>` : `<div class="allgood">✓ Rien n'expire dans les ${state.soon_days} prochains jours.</div>`}
+    </div>`;
+  const q = $("#q");
+  q.addEventListener("input", () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    $("#home").classList.toggle("hidden", words.length > 0);
+    if (!words.length) return ($("#results").innerHTML = "");
+    const hits = sortDocs(state.documents.filter(d => words.every(w => norm(`${d.type} ${d.member} ${d.note}`).includes(w))));
+    $("#results").innerHTML = `<h2>${plural(hits.length, "résultat")}</h2>` + (hits.length ? `<div class="list">${hits.map(d => row(d, true)).join("")}</div>` : `<div class="empty">Aucun document trouvé.</div>`);
+  });
+  document.title = "Papiers";
+}
+
+function renderMember(m) {
+  const docs = sortDocs(state.documents.filter(d => d.member === m));
+  $("#app").innerHTML = `
+    <a class="back" href="#/">‹ Famille</a>
+    <div class="person">${avatar(m)}<div><h1>${esc(m)}</h1><p>${plural(docs.length, "document")}</p></div></div>
+    ${docs.length ? `<div class="list" style="margin-top:16px">${docs.map(d => row(d, false)).join("")}</div>`
+      : `<div class="empty" style="margin-top:16px"><strong>Aucun document pour l'instant</strong>Ajoutez la carte d'identité, la carte Vitale, la mutuelle…<br>Vous pouvez aussi glisser un fichier sur cette page.</div>`}
+    <button class="btn primary fab" id="addBtn">＋ Ajouter un document</button>`;
+  $("#addBtn").onclick = () => openAdd(m);
+  document.title = `${m} · Papiers`;
+}
+
+// ---------- Ajout ----------
+const addDlg = $("#add"), form = $("#addForm");
+let addMember = null;
+$("#types").innerHTML = TYPES.map(t => `<option value="${esc(t)}">`).join("");
+$("#typeChips").innerHTML = TYPES.slice(0, 8).map(t => `<button type="button" class="chip" aria-pressed="false">${esc(t)}</button>`).join("");
+$("#typeChips").onclick = e => { if (e.target.matches(".chip")) { $("#typeInput").value = e.target.textContent; syncChips(); } };
+$("#typeInput").oninput = syncChips;
+function syncChips() { for (const c of $("#typeChips").children) c.setAttribute("aria-pressed", c.textContent === $("#typeInput").value); }
+
+function openAdd(m, files = []) {
+  addMember = m;
+  form.reset(); pending = []; $("#addError").textContent = "";
+  $("#addTitle").textContent = `Nouveau document · ${m}`;
+  addFiles(files); syncChips();
+  addDlg.showModal();
+}
+function addFiles(list) {
+  pending.push(...[...list].filter(f => /^image\/|application\/pdf/.test(f.type) || /\.(pdf|heic)$/i.test(f.name)));
+  $("#chosen").innerHTML = pending.map((f, i) => `<div>${f.type.startsWith("image/") ? `<img src="${URL.createObjectURL(f)}" alt="">` : "📄"}<span>${esc(f.name)}</span><button type="button" class="x" data-rm="${i}" aria-label="Retirer ${esc(f.name)}">×</button></div>`).join("");
+}
+$("#chosen").onclick = e => { const i = e.target.dataset.rm; if (i !== undefined) { pending.splice(+i, 1); addFiles([]); } };
+$("#fileInput").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+const drop = $("#drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); e.stopPropagation(); drop.classList.remove("over"); addFiles(e.dataTransfer.files); };
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  if (!pending.length) return ($("#addError").textContent = "Ajoutez au moins un fichier.");
+  const fd = new FormData(form);
+  pending.forEach(f => fd.append("files", f, f.name));
+  $("#addSubmit").disabled = true; $("#addSubmit").textContent = "Envoi…";
+  try {
+    const r = await fetch(`api/members/${encodeURIComponent(addMember)}/documents`, { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.json()).detail || "Erreur");
+    addDlg.close(); await load();
+  } catch (err) { $("#addError").textContent = typeof err.message === "string" ? err.message : "Envoi impossible"; }
+  finally { $("#addSubmit").disabled = false; $("#addSubmit").textContent = "Enregistrer"; }
+};
+
+// Glisser un fichier n'importe où sur la page d'un membre
+let depth = 0;
+const memberShown = () => state.members.includes(decodeURIComponent(location.hash.replace(/^#\/?/, "")));
+addEventListener("dragenter", e => { if (!addDlg.open && memberShown() && e.dataTransfer.types.includes("Files")) { depth++; document.body.classList.add("dragging"); } });
+addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("dragging"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => {
+  e.preventDefault(); depth = 0; document.body.classList.remove("dragging");
+  if (!addDlg.open && memberShown() && e.dataTransfer.files.length) openAdd(decodeURIComponent(location.hash.slice(2)), e.dataTransfer.files);
+});
+
+// ---------- Détail / modification ----------
+const viewDlg = $("#view");
+function openView(key) {
+  const d = state.documents.find(x => `${x.member}/${x.id}` === key);
+  if (!d) return;
+  $("#viewBody").innerHTML = `
+    <div class="sheet-head">${avatar(d.member)}<h3>${esc(d.type)}</h3><button class="x" data-close aria-label="Fermer">×</button></div>
+    <div>${pill(d.status)} <span style="color:var(--muted);font-size:14px;margin-left:6px">${when(d)}</span></div>
+    <div class="preview">${d.files.map((f, i) => isImg(f)
+      ? `<a href="${fileUrl(d, f)}" target="_blank" rel="noopener"><img src="${fileUrl(d, f)}" alt="${esc(d.type)} – page ${i + 1}"></a>`
+      : `<a class="file" href="${fileUrl(d, f)}" target="_blank" rel="noopener"><span class="thumb">${esc(f.split(".").pop().toUpperCase())}</span>Ouvrir ${d.files.length > 1 ? `la page ${i + 1}` : "le document"}</a>`).join("")}</div>
+    <dl class="meta"><dt>Personne</dt><dd>${esc(d.member)}</dd>${d.note ? `<dt>Note</dt><dd>${esc(d.note)}</dd>` : ""}<dt>Ajouté le</dt><dd>${fmt(d.added.slice(0, 10))}</dd></dl>
+    <div class="actions"><button class="btn danger" id="del">Supprimer</button><button class="btn" id="edit">Modifier</button></div>`;
+  $("#del").onclick = async () => {
+    if (!confirm(`Supprimer « ${d.type} » de ${d.member} ?`)) return;
+    await fetch(`api/members/${encodeURIComponent(d.member)}/documents/${d.id}`, { method: "DELETE" });
+    viewDlg.close(); load();
+  };
+  $("#edit").onclick = () => editView(d);
+  viewDlg.showModal();
+}
+function editView(d) {
+  $("#viewBody").innerHTML = `
+    <form class="sheet" style="padding:0" id="editForm">
+      <div class="sheet-head"><h3>Modifier</h3><button type="button" class="x" data-close aria-label="Fermer">×</button></div>
+      <label class="f">Quel document ?<input name="type" list="types" required maxlength="80" value="${esc(d.type)}"></label>
+      <label class="f">Date d'expiration <small>Laisser vide si le document n'expire pas</small><input type="date" name="expires" value="${d.expires || ""}"></label>
+      <label class="f">Note<textarea name="note" maxlength="500" rows="2">${esc(d.note)}</textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div>
+    </form>`;
+  $("#editForm").onsubmit = async e => {
+    e.preventDefault();
+    const r = await fetch(`api/members/${encodeURIComponent(d.member)}/documents/${d.id}`, { method: "PATCH", body: new FormData(e.target) });
+    if (!r.ok) return ($("#editForm .error").textContent = (await r.json()).detail);
+    viewDlg.close(); load();
+  };
+}
+
+document.addEventListener("click", e => {
+  const doc = e.target.closest("[data-doc]");
+  if (doc) openView(doc.dataset.doc);
+  if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+});
+for (const dlg of [addDlg, viewDlg]) dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+addEventListener("hashchange", render);
+addEventListener("focus", load); // à jour quand on revient sur l'app
+load();
+</script>
+</body>
+</html>

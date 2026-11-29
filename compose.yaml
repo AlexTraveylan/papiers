@@ -1,0 +1,14 @@
+# Lancer depuis WSL :  docker compose up -d --build
+services:
+  papiers:
+    build: .
+    container_name: papiers
+    restart: unless-stopped
+    ports:
+      - "8090:8090"   # à joindre via Tailscale uniquement : l'app n'a pas d'authentification
+    volumes:
+      - ./data:/data  # un dossier par membre de la famille
+    environment:
+      MEMBERS: ${MEMBERS:-Alice,Bob}   # défini dans .env (non versionné)
+      SOON_DAYS: ${SOON_DAYS:-90}
+      TZ: Europe/Paris
