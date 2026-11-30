@@ -37,5 +37,6 @@ doc["files"] = new
 assert c.delete(f"/api/members/Alice/documents/{doc['id']}").status_code == 204
 assert c.get("/api/documents").json()["documents"] == []
 assert (app.TRASH / "Alice" / doc["files"][0]).exists()
-assert c.get("/").status_code == 200
+r = c.get("/")
+assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
 print("OK")

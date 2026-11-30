@@ -24,6 +24,14 @@ lock = threading.Lock()  # sync endpoints run in a threadpool: serialize index r
 app = FastAPI(title="Papiers")
 
 
+@app.middleware("http")
+async def revalidate(request, call_next):
+    # Without it, the iPhone home-screen app keeps an old index.html after an update.
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-cache")
+    return response
+
+
 def status(expires: str | None, today: date | None = None) -> str:
     if not expires:
         return "none"

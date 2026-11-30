@@ -349,7 +349,7 @@ function openView(key) {
 
 // ---------- Visionneuse plein écran ----------
 // Ouvrir le fichier dans un onglet bloque l'app installée sur iPhone (pas de bouton retour) : on l'affiche ici.
-const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/";
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/legacy/build/";
 let shown = 0; // id of the file currently in the viewer: a slower earlier render must not append to it
 function openFile(d, i) {
   const f = d.files[i], url = fileUrl(d, f), box = $("#viewerBody"), id = ++shown;
