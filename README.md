@@ -3,7 +3,7 @@
 Les documents administratifs de la famille (CI, Vitale, mutuelle…), un espace par personne, avec le statut
 **À jour / Bientôt expiré (≤ 90 j) / Expiré / Sans échéance**.
 
-- Adresse (téléphone avec Tailscale actif) : `http://<ip-tailscale-du-serveur>:8090` — « Ajouter à l'écran d'accueil » pour l'icône.
+- Adresse (téléphone avec Tailscale actif) : `https://<machine>.<tailnet>.ts.net:8443` (HTTPS par `sudo tailscale serve --bg --https=8443 http://localhost:8090`, nécessaire au bouton Partager) — « Sur l'écran d'accueil » pour l'icône.
 - Sur ce PC : http://localhost:8090
 - Pas d'authentification : ne jamais l'exposer sur internet, seulement via Tailscale (comme Immich).
 

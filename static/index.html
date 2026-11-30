@@ -165,7 +165,7 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 <dialog id="view"><div class="sheet" id="viewBody"></div></dialog>
 
 <dialog id="viewer" class="viewer">
-  <div class="viewer-bar"><button class="back" data-close>‹ Retour</button><span id="viewerTitle"></span><span style="min-width:80px;flex:none"></span></div>
+  <div class="viewer-bar"><button class="back" data-close>‹ Retour</button><span id="viewerTitle"></span><button class="back" data-share style="justify-content:flex-end">Partager</button></div>
   <div class="viewer-body" id="viewerBody"></div>
 </dialog>
 
@@ -336,7 +336,8 @@ function openView(key) {
       ? `<a href="${fileUrl(d, f)}" data-i="${i}"><img src="${fileUrl(d, f)}" alt="${esc(d.type)} – page ${i + 1}"></a>`
       : `<a class="file" href="${fileUrl(d, f)}" data-i="${i}"><span class="thumb">${esc(f.split(".").pop().toUpperCase())}</span>Ouvrir ${d.files.length > 1 ? `la page ${i + 1}` : "le document"}</a>`).join("")}</div>
     <dl class="meta"><dt>Personne</dt><dd>${esc(d.member)}</dd>${d.note ? `<dt>Note</dt><dd>${esc(d.note)}</dd>` : ""}<dt>Ajouté le</dt><dd>${fmt(d.added.slice(0, 10))}</dd></dl>
-    <div class="actions"><button class="btn danger" id="del">Supprimer</button><button class="btn" id="edit">Modifier</button></div>`;
+    <div class="actions"><button class="btn danger" id="del">Supprimer</button><button class="btn" id="edit">Modifier</button><button class="btn primary" data-share>Partager</button></div>`;
+  prepareShare(d);
   $("#del").onclick = async () => {
     if (!confirm(`Supprimer « ${d.type} » de ${d.member} ?`)) return;
     await fetch(`api/members/${encodeURIComponent(d.member)}/documents/${d.id}`, { method: "DELETE" });
@@ -345,6 +346,31 @@ function openView(key) {
   $("#edit").onclick = () => { viewDlg.close(); openAdd(d.member, [], d); };
   $("#viewBody .preview").onclick = e => { const a = e.target.closest("a[data-i]"); if (a) { e.preventDefault(); openFile(d, +a.dataset.i); } };
   viewDlg.showModal();
+}
+
+// ---------- Partager (SMS, Mail, Fichiers…) ----------
+// The iOS share sheet needs HTTPS (tailscale serve on :8443) and must open right on the tap,
+// so the files are fetched as soon as the document is opened. Without it: plain download.
+let current = null, shareFiles = null;
+const canShare = () => !!navigator.canShare;
+function prepareShare(d) {
+  current = d; shareFiles = null;
+  if (!canShare()) return;
+  document.querySelectorAll("[data-share]").forEach(b => (b.disabled = true));
+  Promise.all(d.files.map(async (f, k) => {
+    const blob = await (await fetch(fileUrl(d, f))).blob();
+    const name = `${d.type} - ${d.member}${d.files.length > 1 ? ` (${k + 1})` : ""}.${f.split(".").pop()}`.replace(/[\/:]/g, "-");
+    return new File([blob], name, { type: blob.type });
+  })).then(files => {
+    if (current !== d) return;
+    shareFiles = files;
+    document.querySelectorAll("[data-share]").forEach(b => (b.disabled = false));
+  });
+}
+function share() {
+  const d = current;
+  if (shareFiles && navigator.canShare({ files: shareFiles })) return navigator.share({ files: shareFiles }).catch(() => {});
+  d.files.forEach(f => Object.assign(document.createElement("a"), { href: fileUrl(d, f), download: "" }).click());
 }
 
 // ---------- Visionneuse plein écran ----------
@@ -403,6 +429,7 @@ for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, () => {
 });
 
 document.addEventListener("click", e => {
+  if (e.target.closest("[data-share]")) return share();
   const del = e.target.closest("[data-del]");
   if (del) {
     const [m, id] = del.dataset.del.split("/");
