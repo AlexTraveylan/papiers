@@ -123,6 +123,13 @@ body.dragging .dragmask { display: grid; }
 .swipe.open .row { transform: translateX(-96px); }
 .swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 96px; border: 0; background: var(--red); color: #fff; font-weight: 600; }
 .swipe:not(.open):not(.moving) .swipe-del { visibility: hidden; }
+dialog.viewer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; padding: 0; background: var(--bg); }
+dialog.viewer[open] { display: flex; flex-direction: column; }
+.viewer-bar { display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.viewer-bar span { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.viewer-bar .back { min-width: 80px; }
+.viewer-body { flex: 1; overflow: auto; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.viewer-body img, .viewer-body canvas { width: 100%; height: auto; border-radius: 6px; background: #fff; }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -156,6 +163,11 @@ body.dragging .dragmask { display: grid; }
 </dialog>
 
 <dialog id="view"><div class="sheet" id="viewBody"></div></dialog>
+
+<dialog id="viewer" class="viewer">
+  <div class="viewer-bar"><button class="back" data-close>‹ Retour</button><span id="viewerTitle"></span><span style="min-width:80px;flex:none"></span></div>
+  <div class="viewer-body" id="viewerBody"></div>
+</dialog>
 
 <datalist id="types"></datalist>
 
@@ -321,8 +333,8 @@ function openView(key) {
     <div class="sheet-head">${avatar(d.member)}<h3>${esc(d.type)}</h3><button class="x" data-close aria-label="Fermer">×</button></div>
     <div>${pill(d.status)} <span style="color:var(--muted);font-size:14px;margin-left:6px">${when(d)}</span></div>
     <div class="preview">${d.files.map((f, i) => isImg(f)
-      ? `<a href="${fileUrl(d, f)}" target="_blank" rel="noopener"><img src="${fileUrl(d, f)}" alt="${esc(d.type)} – page ${i + 1}"></a>`
-      : `<a class="file" href="${fileUrl(d, f)}" target="_blank" rel="noopener"><span class="thumb">${esc(f.split(".").pop().toUpperCase())}</span>Ouvrir ${d.files.length > 1 ? `la page ${i + 1}` : "le document"}</a>`).join("")}</div>
+      ? `<a href="${fileUrl(d, f)}" data-i="${i}"><img src="${fileUrl(d, f)}" alt="${esc(d.type)} – page ${i + 1}"></a>`
+      : `<a class="file" href="${fileUrl(d, f)}" data-i="${i}"><span class="thumb">${esc(f.split(".").pop().toUpperCase())}</span>Ouvrir ${d.files.length > 1 ? `la page ${i + 1}` : "le document"}</a>`).join("")}</div>
     <dl class="meta"><dt>Personne</dt><dd>${esc(d.member)}</dd>${d.note ? `<dt>Note</dt><dd>${esc(d.note)}</dd>` : ""}<dt>Ajouté le</dt><dd>${fmt(d.added.slice(0, 10))}</dd></dl>
     <div class="actions"><button class="btn danger" id="del">Supprimer</button><button class="btn" id="edit">Modifier</button></div>`;
   $("#del").onclick = async () => {
@@ -331,7 +343,36 @@ function openView(key) {
     viewDlg.close(); load();
   };
   $("#edit").onclick = () => { viewDlg.close(); openAdd(d.member, [], d); };
+  $("#viewBody .preview").onclick = e => { const a = e.target.closest("a[data-i]"); if (a) { e.preventDefault(); openFile(d, +a.dataset.i); } };
   viewDlg.showModal();
+}
+
+// ---------- Visionneuse plein écran ----------
+// Ouvrir le fichier dans un onglet bloque l'app installée sur iPhone (pas de bouton retour) : on l'affiche ici.
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/";
+let shown = 0; // id of the file currently in the viewer: a slower earlier render must not append to it
+function openFile(d, i) {
+  const f = d.files[i], url = fileUrl(d, f), box = $("#viewerBody"), id = ++shown;
+  $("#viewerTitle").textContent = d.type + (d.files.length > 1 ? ` · page ${i + 1}/${d.files.length}` : "");
+  box.innerHTML = isImg(f) ? `<img src="${url}" alt="${esc(d.type)}">` : `<p style="text-align:center;color:var(--muted)">Chargement…</p>`;
+  $("#viewer").showModal();
+  if (!isImg(f)) renderPdf(url, box, id).catch(() => { box.innerHTML = `<a class="btn" href="${url}">Ouvrir le fichier</a>`; });
+}
+// iOS n'affiche que la 1re page d'un PDF dans une iframe : pdf.js dessine toutes les pages.
+async function renderPdf(url, box, id) {
+  const pdfjs = await import(PDFJS + "pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+  const pdf = await pdfjs.getDocument(url).promise;
+  if (id !== shown) return;
+  box.innerHTML = "";
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    if (id !== shown) return;
+    const vp = page.getViewport({ scale: (box.clientWidth - 16) / page.getViewport({ scale: 1 }).width * Math.max(devicePixelRatio, 2) });
+    const c = Object.assign(document.createElement("canvas"), { width: vp.width, height: vp.height });
+    box.append(c);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  }
 }
 
 // ---------- Glisser vers la gauche pour supprimer ----------
