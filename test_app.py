@@ -37,6 +37,22 @@ doc["files"] = new
 assert c.delete(f"/api/members/Alice/documents/{doc['id']}").status_code == 204
 assert c.get("/api/documents").json()["documents"] == []
 assert (app.TRASH / "Alice" / doc["files"][0]).exists()
+
+r = c.post("/api/codes", data={"name": "Garage", "code": "A12#"})
+assert r.status_code == 201, r.text
+code = r.json()
+assert c.post("/api/codes", data={"name": "Cave", "code": "  "}).status_code == 422
+assert c.patch(f"/api/codes/{code['id']}", data={"name": "Garage", "code": "B34#"}).json()["code"] == "B34#"
+assert c.get("/api/documents").json()["codes"] == [{"id": code["id"], "name": "Garage", "code": "B34#"}]
+assert c.delete("/api/codes/inconnu").status_code == 404
+assert c.delete(f"/api/codes/{code['id']}").status_code == 204
+assert c.get("/api/documents").json()["codes"] == [] and (app.TRASH / "codes" / f"{code['id']}.json").exists()
+
+assert c.put("/api/members/Alice/infos", data={"nom": "Martin", "telephone": " 0600000000 "}).status_code == 200
+assert c.put("/api/members/Inconnu/infos", data={"nom": "x"}).status_code == 404
+infos = c.get("/api/documents").json()["infos"]
+assert infos["Alice"] == {"nom": "Martin", "prenom": "", "telephone": "0600000000", "adresse": "", "email": ""}
+assert infos["Bob"] == {}
 r = c.get("/")
 assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
 print("OK")

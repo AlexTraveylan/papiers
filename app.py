@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 DATA = Path(os.environ.get("DATA_DIR", "data"))
 MEMBERS = [m.strip() for m in os.environ.get("MEMBERS", "Alice,Bob").split(",") if m.strip()]
 SOON_DAYS = int(os.environ.get("SOON_DAYS", "90"))
+CODES = DATA / "codes.json"
 ALLOWED_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif"}
 TRASH = DATA / ".corbeille"
 lock = threading.Lock()  # sync endpoints run in a threadpool: serialize index read-modify-write
@@ -54,16 +55,22 @@ def folder(member: str) -> Path:
     return path
 
 
+def read_json(path: Path, default):
+    return json.loads(path.read_text("utf-8")) if path.exists() else default
+
+
+def write_json(path: Path, value) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), "utf-8")
+    os.replace(tmp, path)
+
+
 def load(member: str) -> list[dict]:
-    index = folder(member) / "documents.json"
-    return json.loads(index.read_text("utf-8")) if index.exists() else []
+    return read_json(folder(member) / "documents.json", [])
 
 
 def save(member: str, docs: list[dict]) -> None:
-    index = folder(member) / "documents.json"
-    tmp = index.with_suffix(".tmp")
-    tmp.write_text(json.dumps(docs, ensure_ascii=False, indent=2), "utf-8")
-    os.replace(tmp, index)
+    write_json(folder(member) / "documents.json", docs)
 
 
 def clean(type_: str, expires: str, note: str) -> dict:
@@ -78,6 +85,13 @@ def clean(type_: str, expires: str, note: str) -> dict:
         except ValueError:
             raise HTTPException(422, "Date d'expiration invalide") from None
     return {"type": type_, "expires": expires or None, "note": note}
+
+
+def clean_code(name: str, code: str) -> dict:
+    name, code = name.strip(), code.strip()
+    if not name or not code or len(name) > 80 or len(code) > 80:
+        raise HTTPException(422, "Lieu ou code manquant ou trop long")
+    return {"name": name, "code": code}
 
 
 def write_files(base: Path, type_: str, files: list[UploadFile], tag: str) -> list[str]:
@@ -113,7 +127,7 @@ def find(docs: list[dict], doc_id: str) -> dict:
     for doc in docs:
         if doc["id"] == doc_id:
             return doc
-    raise HTTPException(404, "Document introuvable")
+    raise HTTPException(404, "Introuvable")
 
 
 @app.get("/api/documents")
@@ -121,7 +135,14 @@ def list_documents():
     docs = [
         {**doc, "member": member, "status": status(doc.get("expires"))} for member in MEMBERS for doc in load(member)
     ]
-    return {"members": MEMBERS, "soon_days": SOON_DAYS, "documents": docs}
+    infos = {member: read_json(folder(member) / "infos.json", {}) for member in MEMBERS}
+    return {
+        "members": MEMBERS,
+        "soon_days": SOON_DAYS,
+        "documents": docs,
+        "infos": infos,
+        "codes": read_json(CODES, []),
+    }
 
 
 @app.post("/api/members/{member}/documents", status_code=201)
@@ -172,6 +193,54 @@ def delete_document(member: str, doc_id: str):
         trash = to_trash(member, doc["files"])
         (trash / f"{doc_id}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), "utf-8")
         save(member, [d for d in docs if d["id"] != doc_id])
+
+
+@app.put("/api/members/{member}/infos")
+def edit_infos(
+    member: str,
+    nom: str = Form(""),
+    prenom: str = Form(""),
+    telephone: str = Form(""),
+    adresse: str = Form(""),
+    email: str = Form(""),
+):
+    infos = {"nom": nom, "prenom": prenom, "telephone": telephone, "adresse": adresse, "email": email}
+    infos = {key: value.strip() for key, value in infos.items()}
+    if any(len(value) > 200 for value in infos.values()):
+        raise HTTPException(422, "Texte trop long")
+    with lock:
+        write_json(folder(member) / "infos.json", infos)
+    return infos
+
+
+@app.post("/api/codes", status_code=201)
+def add_code(name: str = Form(...), code: str = Form(...)):
+    entry = {"id": secrets.token_hex(3), **clean_code(name, code)}
+    with lock:
+        write_json(CODES, [*read_json(CODES, []), entry])
+    return entry
+
+
+@app.patch("/api/codes/{code_id}")
+def edit_code(code_id: str, name: str = Form(...), code: str = Form(...)):
+    values = clean_code(name, code)
+    with lock:
+        codes = read_json(CODES, [])
+        entry = find(codes, code_id)
+        entry.update(values)
+        write_json(CODES, codes)
+    return entry
+
+
+@app.delete("/api/codes/{code_id}", status_code=204)
+def delete_code(code_id: str):
+    with lock:
+        codes = read_json(CODES, [])
+        entry = find(codes, code_id)
+        trash = TRASH / "codes"
+        trash.mkdir(parents=True, exist_ok=True)
+        write_json(trash / f"{code_id}.json", entry)
+        write_json(CODES, [c for c in codes if c["id"] != code_id])
 
 
 @app.get("/files/{member}/{name}")
