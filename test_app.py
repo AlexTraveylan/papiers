@@ -48,10 +48,11 @@ assert c.delete("/api/codes/inconnu").status_code == 404
 assert c.delete(f"/api/codes/{code['id']}").status_code == 204
 assert c.get("/api/documents").json()["codes"] == [] and (app.TRASH / "codes" / f"{code['id']}.json").exists()
 
-assert c.put("/api/members/Alice/infos", data={"nom": "Martin", "telephone": " 0600000000 "}).status_code == 200
+assert c.put("/api/members/Alice/infos", data={"nom": "Martin", "naissance": "1990-02-28", "telephone": " 0600000000 "}).status_code == 200
+assert c.put("/api/members/Alice/infos", data={"naissance": "28/02/1990"}).status_code == 422
 assert c.put("/api/members/Inconnu/infos", data={"nom": "x"}).status_code == 404
 infos = c.get("/api/documents").json()["infos"]
-assert infos["Alice"] == {"nom": "Martin", "prenom": "", "telephone": "0600000000", "adresse": "", "email": ""}
+assert infos["Alice"] == {"nom": "Martin", "prenom": "", "naissance": "1990-02-28", "telephone": "0600000000", "adresse": "", "email": ""}
 assert infos["Bob"] == {}
 r = c.get("/")
 assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

@@ -14,7 +14,7 @@ et les codes d'accès du foyer (glisser une ligne vers la gauche pour la modifie
 data/                      ← D:\claude\nas\data
   Alice/                     un dossier par membre
     documents.json           type, date d'expiration, note de chaque document
-    infos.json               nom, prénom, téléphone, adresse, email
+    infos.json               nom, prénom, date de naissance, téléphone, adresse, email
     carte-d-identite-3fa2c1.pdf
   Bob/  Charlie/
   codes.json                 codes d'accès (local vélo, poubelles…), en clair

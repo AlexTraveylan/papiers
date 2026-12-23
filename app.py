@@ -73,6 +73,13 @@ def save(member: str, docs: list[dict]) -> None:
     write_json(folder(member) / "documents.json", docs)
 
 
+def check_date(value: str, message: str) -> None:
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(422, message) from None
+
+
 def clean(type_: str, expires: str, note: str) -> dict:
     type_, note, expires = type_.strip(), note.strip(), expires.strip()
     if not type_ or len(type_) > 80:
@@ -80,10 +87,7 @@ def clean(type_: str, expires: str, note: str) -> dict:
     if len(note) > 500:
         raise HTTPException(422, "Note trop longue")
     if expires:
-        try:
-            date.fromisoformat(expires)
-        except ValueError:
-            raise HTTPException(422, "Date d'expiration invalide") from None
+        check_date(expires, "Date d'expiration invalide")
     return {"type": type_, "expires": expires or None, "note": note}
 
 
@@ -200,14 +204,24 @@ def edit_infos(
     member: str,
     nom: str = Form(""),
     prenom: str = Form(""),
+    naissance: str = Form(""),
     telephone: str = Form(""),
     adresse: str = Form(""),
     email: str = Form(""),
 ):
-    infos = {"nom": nom, "prenom": prenom, "telephone": telephone, "adresse": adresse, "email": email}
+    infos = {
+        "nom": nom,
+        "prenom": prenom,
+        "naissance": naissance,
+        "telephone": telephone,
+        "adresse": adresse,
+        "email": email,
+    }
     infos = {key: value.strip() for key, value in infos.items()}
     if any(len(value) > 200 for value in infos.values()):
         raise HTTPException(422, "Texte trop long")
+    if infos["naissance"]:
+        check_date(infos["naissance"], "Date de naissance invalide")
     with lock:
         write_json(folder(member) / "infos.json", infos)
     return infos

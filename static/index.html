@@ -188,7 +188,7 @@ const TYPES = ["Carte d'identité", "Passeport", "Carte Vitale", "Carte de mutue
   "Assurance scolaire", "Certificat de scolarité", "Justificatif de domicile", "Avis d'imposition", "Fiche de paie",
   "Contrat de travail", "Diplôme", "Carte grise", "RIB", "PACS", "Autre"];
 const STATUS = { expired: "Expiré", soon: "Bientôt expiré", ok: "À jour", none: "Sans échéance" };
-const INFOS = [["nom", "Nom", 'maxlength="200"'], ["prenom", "Prénom", 'maxlength="200"'], ["telephone", "Téléphone", 'type="tel" maxlength="200"'], ["adresse", "Adresse", 'maxlength="200"'], ["email", "Email", 'type="email" maxlength="200"']];
+const INFOS = [["nom", "Nom", 'maxlength="200"'], ["prenom", "Prénom", 'maxlength="200"'], ["naissance", "Naissance", 'type="date"'], ["telephone", "Téléphone", 'type="tel" maxlength="200"'], ["adresse", "Adresse", 'maxlength="200"'], ["email", "Email", 'type="email" maxlength="200"']];
 const ORDER = { expired: 0, soon: 1, ok: 2, none: 3 };
 let state = { members: [], documents: [], soon_days: 90, infos: {}, codes: [] };
 let pending = [];
@@ -201,6 +201,7 @@ const fileUrl = (d, f) => `files/${encodeURIComponent(d.member)}/${encodeURIComp
 const isImg = f => /\.(jpe?g|png|webp|gif)$/i.test(f);
 const fmt = iso => new Date(iso + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const daysLeft = iso => Math.round((new Date(iso + "T00:00") - new Date(new Date().toDateString())) / 864e5);
+const age = iso => { const [y, m, d] = iso.split("-"), n = new Date(); return n.getFullYear() - y - (n < new Date(n.getFullYear(), m - 1, d)); };
 const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const plural = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
@@ -278,7 +279,7 @@ function renderHome() {
 function infosCard(m) {
   const infos = state.infos[m] || {}, href = { telephone: "tel:", email: "mailto:" };
   const lines = INFOS.filter(([k]) => infos[k]).map(([k, label]) =>
-    `<dt>${label}</dt><dd>${href[k] ? `<a href="${href[k]}${esc(infos[k])}">${esc(infos[k])}</a>` : esc(infos[k])}</dd>`);
+    `<dt>${label}</dt><dd>${k === "naissance" ? `${fmt(infos[k])} · ${plural(age(infos[k]), "an")}` : href[k] ? `<a href="${href[k]}${esc(infos[k])}">${esc(infos[k])}</a>` : esc(infos[k])}</dd>`);
   return `<div class="h2-row"><h2>Infos personnelles</h2><button class="link" id="editInfos">Modifier</button></div>
     <div class="card">${lines.length ? `<dl class="meta">${lines.join("")}</dl>` : "Nom, téléphone, adresse… à compléter."}</div>
     <h2>Documents</h2>`;
